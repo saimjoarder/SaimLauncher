@@ -16,11 +16,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip filess.zip and remove archive
+      - name: Unzip filess.zip into repo root (flatten wrapper folder)
         run: |
           if [ -f "filess.zip" ]; then
-            unzip -o filess.zip -d .
-            rm filess.zip
+            mkdir -p _tmp_unzip
+            unzip -o filess.zip -d _tmp_unzip
+            rm -f filess.zip
+
+            # যদি জিপের ভেতরে শুধু একটিই র‍্যাপার ফোল্ডার থাকে (যেমন SaimLauncher/)
+            TOP_COUNT=$(ls -A _tmp_unzip | wc -l)
+            ONLY_ITEM=$(ls -A _tmp_unzip)
+            if [ "$TOP_COUNT" -eq 1 ] && [ -d "_tmp_unzip/$ONLY_ITEM" ]; then
+              cp -rf "_tmp_unzip/$ONLY_ITEM"/. .
+            else
+              cp -rf _tmp_unzip/. .
+            fi
+
+            rm -rf _tmp_unzip
           else
             echo "filess.zip not found, skipping."
             exit 0
@@ -34,6 +46,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Extract filess.zip and clean up"
+            git commit -m "Extract filess.zip into root and clean up"
             git push
           fi
