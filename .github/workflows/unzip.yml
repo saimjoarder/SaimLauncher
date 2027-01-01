@@ -1,51 +1,23 @@
-name: Auto Unzip filess.zip
-
+name: Auto Unzip
 on:
   push:
     paths:
       - 'filess.zip'
-  workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   unzip:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Unzip filess.zip into repo root (flatten wrapper folder)
+      - uses: actions/checkout@v4
+      - name: Unzip and commit
         run: |
-          if [ -f "filess.zip" ]; then
-            mkdir -p _tmp_unzip
-            unzip -o filess.zip -d _tmp_unzip
-            rm -f filess.zip
-
-            # যদি জিপের ভেতরে শুধু একটিই র‍্যাপার ফোল্ডার থাকে (যেমন SaimLauncher/)
-            TOP_COUNT=$(ls -A _tmp_unzip | wc -l)
-            ONLY_ITEM=$(ls -A _tmp_unzip)
-            if [ "$TOP_COUNT" -eq 1 ] && [ -d "_tmp_unzip/$ONLY_ITEM" ]; then
-              cp -rf "_tmp_unzip/$ONLY_ITEM"/. .
-            else
-              cp -rf _tmp_unzip/. .
-            fi
-
-            rm -rf _tmp_unzip
-          else
-            echo "filess.zip not found, skipping."
-            exit 0
-          fi
-
-      - name: Commit and push extracted files
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No changes to commit."
-          else
-            git commit -m "Extract filess.zip into root and clean up"
+          if [ -f filess.zip ]; then
+            unzip -o filess.zip
+            rm filess.zip
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add -A
+            git commit -m "auto unzip" || exit 0
             git push
           fi
