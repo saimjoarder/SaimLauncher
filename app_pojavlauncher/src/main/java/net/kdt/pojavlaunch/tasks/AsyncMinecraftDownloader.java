@@ -137,7 +137,7 @@ public class AsyncMinecraftDownloader {
 
 
             for (final DependentLibrary libItem : verInfo.libraries) {
-                if(libItem.name.startsWith("org.lwjgl")){ //Black list
+                if(Tools.isProvidedByLauncher(libItem)){
                     ProgressLayout.setProgress(ProgressLayout.DOWNLOAD_MINECRAFT, 0, "Ignored " + libItem.name);
                     continue;
                 }
@@ -341,9 +341,10 @@ public class AsyncMinecraftDownloader {
                                 (int) Math.max((float)curr/max*100,0), R.string.mcl_launch_downloading_progress, outLib.getName(), curr/BYTE_TO_MB, max/BYTE_TO_MB)
                 );
 
-                isFileGood = (libItem.downloads.artifact.sha1 == null
-                        || LauncherPreferences.PREF_CHECK_LIBRARY_SHA)
-                        || Tools.compareSHA1(outLib,libItem.downloads.artifact.sha1);
+                String sha1 = libItem.downloads.artifact.sha1;
+                isFileGood = !LauncherPreferences.PREF_CHECK_LIBRARY_SHA
+                        || sha1 == null || sha1.isEmpty()
+                        || Tools.compareSHA1(outLib, sha1);
 
                 ProgressLayout.setProgress(ProgressLayout.DOWNLOAD_MINECRAFT, 0,
                         isFileGood ? R.string.dl_library_sha_pass : R.string.dl_library_sha_unknown
@@ -360,11 +361,22 @@ public class AsyncMinecraftDownloader {
     }
 
     public JAssets downloadIndex(JMinecraftVersionList.Version version, File output) throws IOException {
-        if (!output.exists()) {
+        // Mojang updates an index under the same id between snapshots, so compare the hash too
+        boolean isStale = output.exists() && version.assetIndex != null && version.assetIndex.sha1 != null
+                && !Tools.compareSHA1(output, version.assetIndex.sha1);
+        if (!output.exists() || isStale) {
             output.getParentFile().mkdirs();
-            DownloadUtils.downloadFile(version.assetIndex != null
-                    ? version.assetIndex.url
-                    : "https://s3.amazonaws.com/Minecraft.Download/indexes/" + version.assets + ".json", output);
+            File temp = new File(output.getPath() + ".tmp");
+            try {
+                DownloadUtils.downloadFile(version.assetIndex != null
+                        ? version.assetIndex.url
+                        : "https://s3.amazonaws.com/Minecraft.Download/indexes/" + version.assets + ".json", temp);
+                if (!temp.renameTo(output)) throw new IOException("Can't replace " + output.getName());
+            } catch (IOException e) {
+                temp.delete();
+                if (!output.exists()) throw e;
+                Log.w("AsyncMcDownloader", "Keeping the old asset index", e);
+            }
         }
 
         return Tools.GLOBAL_GSON.fromJson(Tools.read(output.getAbsolutePath()), JAssets.class);

@@ -643,6 +643,22 @@ public final class Tools {
         return true; // allow if none match
     }
 
+    /* LWJGL modules whose classes are already inside the bundled lwjgl-glfw-classes.jar */
+    private static final List<String> BUNDLED_LWJGL_MODULES = Arrays.asList(
+            "lwjgl", "lwjgl-glfw", "lwjgl-jemalloc", "lwjgl-nanovg",
+            "lwjgl-openal", "lwjgl-opengl", "lwjgl-stb", "lwjgl-tinyfd");
+
+    /** @return true if the launcher supplies this library itself, so Mojang's copy must not be used */
+    public static boolean isProvidedByLauncher(DependentLibrary library) {
+        // LWJGL 2 is replaced by the bundled lwjglx
+        if (library.name.startsWith("org.lwjgl.")) return true;
+        if (!library.name.startsWith("org.lwjgl:")) return false;
+        String[] parts = library.name.split(":");
+        // Desktop natives can't load on Android
+        if (parts.length > 3 && parts[3].startsWith("natives-")) return true;
+        return BUNDLED_LWJGL_MODULES.contains(parts[1]);
+    }
+
     private static void preProcessLibraries(DependentLibrary[] libraries) {
         for (int i = 0; i < libraries.length; i++) {
             DependentLibrary libItem = libraries[i];
@@ -692,7 +708,7 @@ public final class Tools {
     public static String[] generateLibClasspath(JMinecraftVersionList.Version info) {
         List<String> libDir = new ArrayList<>();
         for (DependentLibrary libItem: info.libraries) {
-            if(!checkRules(libItem.rules)) continue;
+            if(!checkRules(libItem.rules) || isProvidedByLauncher(libItem)) continue;
             libDir.add(Tools.DIR_HOME_LIBRARY + "/" + artifactToPath(libItem));
         }
         return libDir.toArray(new String[0]);
