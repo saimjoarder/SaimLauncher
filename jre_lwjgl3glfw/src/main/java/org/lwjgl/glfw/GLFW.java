@@ -832,6 +832,29 @@ public class GLFW
 
     public static void glfwInitHint(int hint, int value) { }
 
+    public static boolean glfwPlatformSupported(int platform) {
+        return platform == GLFW_PLATFORM_X11;
+    }
+
+    public static String glfwGetMonitorName(long monitor) {
+        return "Android";
+    }
+
+    // Text composition (IME) functions that Minecraft 26.1+ calls. No-ops: typed text
+    // keeps arriving through the character callbacks.
+    public static GLFWPreeditCallback glfwSetPreeditCallback(long window, GLFWPreeditCallbackI cbfun) {
+        return null;
+    }
+    public static GLFWIMEStatusCallback glfwSetIMEStatusCallback(long window, GLFWIMEStatusCallbackI cbfun) {
+        return null;
+    }
+    public static GLFWPreeditCandidateCallback glfwSetPreeditCandidateCallback(long window, GLFWPreeditCandidateCallbackI cbfun) {
+        return null;
+    }
+    public static void glfwSetPreeditCursorRectangle(long window, int x, int y, int w, int h) {}
+    public static void glfwGetPreeditCursorRectangle(long window, IntBuffer x, IntBuffer y, IntBuffer w, IntBuffer h) {}
+    public static void glfwResetPreeditText(long window) {}
+
     public static int glfwGetPlatform() {
         return GLFW_PLATFORM_X11;
     }
@@ -1109,7 +1132,10 @@ public class GLFW
     public static void glfwPostEmptyEvent() {}
 
     public static int glfwGetInputMode(@NativeType("GLFWwindow *") long window, int mode) {
-        return internalGetWindow(window).inputModes.get(mode);
+        Integer value = internalGetWindow(window).inputModes.get(mode);
+        // Newer games query modes (such as GLFW_IME) that were never set
+        if (value != null) return value;
+        return mode == GLFW_CURSOR ? GLFW_CURSOR_NORMAL : 0;
     }
 
     public static void glfwSetInputMode(@NativeType("GLFWwindow *") long window, int mode, int value) {

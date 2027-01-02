@@ -55,6 +55,7 @@ import net.kdt.pojavlaunch.plugins.FFmpegPlugin;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
 import net.kdt.pojavlaunch.utils.DownloadUtils;
 import net.kdt.pojavlaunch.utils.JREUtils;
+import net.kdt.pojavlaunch.utils.LwjglSupport;
 import net.kdt.pojavlaunch.utils.JSONUtils;
 import net.kdt.pojavlaunch.utils.OldVersionsUtils;
 import net.kdt.pojavlaunch.value.DependentLibrary;
@@ -193,6 +194,8 @@ public final class Tools {
 
 
         String launchClassPath = generateLaunchClassPath(versionInfo, versionId);
+        LwjglSupport.Setup lwjgl = LwjglSupport.isNeeded(versionInfo)
+                ? LwjglSupport.install(activity.getAssets(), versionInfo) : null;
 
         List<String> javaArgList = new ArrayList<>();
 
@@ -206,8 +209,14 @@ public final class Tools {
             javaArgList.add("-Dlog4j.configurationFile=" + configFile);
         }
         javaArgList.addAll(Arrays.asList(getMinecraftJVMArgs(versionId, gamedir)));
+        if (lwjgl != null) {
+            javaArgList.add("-Dorg.lwjgl.librarypath=" + lwjgl.nativesPath);
+            javaArgList.add("-Dorg.lwjgl.freetype.libname=" + NATIVE_LIB_DIR + "/libfreetype.so");
+            javaArgList.add("-Dorg.lwjgl.spvc.libname=spirv-cross-c-shared");
+            javaArgList.add("-Dorg.lwjgl.system.allocator=system");
+        }
         javaArgList.add("-cp");
-        javaArgList.add(getLWJGL3ClassPath() + ":" + launchClassPath);
+        javaArgList.add((lwjgl != null ? lwjgl.classPath : getLWJGL3ClassPath()) + ":" + launchClassPath);
 
         javaArgList.add(versionInfo.mainClass);
         javaArgList.addAll(Arrays.asList(launchArgs));
@@ -643,20 +652,10 @@ public final class Tools {
         return true; // allow if none match
     }
 
-    /* LWJGL modules whose classes are already inside the bundled lwjgl-glfw-classes.jar */
-    private static final List<String> BUNDLED_LWJGL_MODULES = Arrays.asList(
-            "lwjgl", "lwjgl-glfw", "lwjgl-jemalloc", "lwjgl-nanovg",
-            "lwjgl-openal", "lwjgl-opengl", "lwjgl-stb", "lwjgl-tinyfd");
-
     /** @return true if the launcher supplies this library itself, so Mojang's copy must not be used */
     public static boolean isProvidedByLauncher(DependentLibrary library) {
-        // LWJGL 2 is replaced by the bundled lwjglx
-        if (library.name.startsWith("org.lwjgl.")) return true;
-        if (!library.name.startsWith("org.lwjgl:")) return false;
-        String[] parts = library.name.split(":");
-        // Desktop natives can't load on Android
-        if (parts.length > 3 && parts[3].startsWith("natives-")) return true;
-        return BUNDLED_LWJGL_MODULES.contains(parts[1]);
+        // LWJGL 2 is replaced by lwjglx, LWJGL 3 by the bundled jar or LwjglSupport
+        return library.name.startsWith("org.lwjgl");
     }
 
     private static void preProcessLibraries(DependentLibrary[] libraries) {

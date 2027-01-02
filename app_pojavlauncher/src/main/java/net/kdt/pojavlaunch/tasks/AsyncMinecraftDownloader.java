@@ -1,5 +1,6 @@
 package net.kdt.pojavlaunch.tasks;
 
+import net.kdt.pojavlaunch.utils.LwjglSupport;
 import static net.kdt.pojavlaunch.PojavApplication.sExecutorService;
 import static net.kdt.pojavlaunch.Tools.BYTE_TO_MB;
 import static net.kdt.pojavlaunch.utils.DownloadUtils.downloadFileMonitored;
@@ -161,6 +162,9 @@ public class AsyncMinecraftDownloader {
                         ProgressLayout.setProgress(ProgressLayout.DOWNLOAD_MINECRAFT, 0, R.string.dl_library_sha_unknown,libItem.name);
                     }
                 }
+            }
+            if(activity != null && LwjglSupport.isNeeded(verInfo)) {
+                LwjglSupport.install(activity.getAssets(), verInfo);
             }
             File minecraftMainFile = new File(minecraftMainJar);
             Log.i("Downloader", "originalVersion.inheritsFrom="+originalVersion.inheritsFrom);

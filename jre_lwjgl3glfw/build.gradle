@@ -20,6 +20,7 @@ jar {
         }
     }
     exclude 'net/java/openjdk/cacio/ctc/**'
+    exclude 'org/lwjgl/glfw/GLFWPreedit*', 'org/lwjgl/glfw/GLFWIMEStatus*'
 }
 
 java {
@@ -31,3 +32,35 @@ java {
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 }
+
+// Report-only check that our GLFW classes still compile against LWJGL 3.4.1
+def lwjgl341Dir = new File(buildDir, 'lwjgl341')
+
+tasks.register('fetchLwjgl341') {
+    doLast {
+        lwjgl341Dir.mkdirs()
+        ['lwjgl', 'lwjgl-glfw', 'lwjgl-opengl'].each { module ->
+            def jarFile = new File(lwjgl341Dir, "${module}-3.4.1.jar")
+            if (jarFile.exists()) return
+            try {
+                new URL("https://github.com/MojoLauncher/unilwjgl3-builder/releases/download/v3.4.1-r6/${jarFile.name}")
+                        .withInputStream { stream -> jarFile.bytes = stream.bytes }
+            } catch (IOException e) {
+                logger.warn("checkLwjgl341: could not download ${jarFile.name}: ${e}")
+            }
+        }
+    }
+}
+
+tasks.register('checkLwjgl341', JavaCompile) {
+    dependsOn 'fetchLwjgl341'
+    source = fileTree('src/main/java') {
+        include 'org/lwjgl/glfw/*.java', 'android/**'
+        exclude 'org/lwjgl/glfw/GLFWPreedit*', 'org/lwjgl/glfw/GLFWIMEStatus*'
+    }
+    classpath = fileTree(lwjgl341Dir) + files('libs/jsr305.jar')
+    destinationDirectory.set(new File(buildDir, 'lwjgl341-check'))
+    options.failOnError = false
+}
+
+tasks.named('build') { dependsOn 'checkLwjgl341' }
